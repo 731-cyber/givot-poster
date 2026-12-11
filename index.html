@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מחולל פוסטרים | גבעות נדל"ן</title>
+<meta name="claude:search" content="A poster maker for real estate project posters in Hebrew. Upload a project photo and the developer logo, pick a print size, adjust the design with a small floating toolbox of presets, and export a print-ready PDF or JPG with bleed. It warns when the photo resolution is too low and gives copyable print-shop instructions.">
+<link rel="preload" href="fonts/Birzia-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Birzia-Black.woff2" as="font" type="font/woff2" crossorigin>
+<script src="vendor/jspdf.umd.min.js" defer></script>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark"><svg class="mark" viewBox="-8 -8 751 985" aria-hidden="true"><path d="M0,106 L456,1 Q464,0 464,8 V296 Q464,302 470,302 H729 Q735,302 735,308 V963 Q735,969 729,969 H336 Q330,969 330,963 V645 Q330,639 324,639 H146 Q140,639 140,645 V963 Q140,969 134,969 H6 Q0,969 0,963 Z"/></svg></span>
+    <div class="brand-txt">
+      <span class="wordmark">גבעות</span>
+      <span class="brand-sub">תיווך | שיווק | מכירה</span>
+    </div>
+    <span class="brand-div" aria-hidden="true"></span>
+    <h1>מחולל פוסטרים</h1>
+  </div>
+  <button class="btn ghost" id="btnReset" type="button">פוסטר חדש</button>
+</header>
+
+<main class="layout">
+  <!-- ============ SIDEBAR: content & workflow ============ -->
+  <aside class="panel" id="panel">
+
+    <section class="card">
+      <h2><span class="step">1</span>גודל הפוסטר</h2>
+      <label class="field">
+        <span>מידה</span>
+        <select id="size"></select>
+      </label>
+      <div class="row custom-size" id="customRow" hidden>
+        <label class="field"><span>רוחב (ס"מ)</span><input type="number" id="customW" min="10" max="300" step="0.1" value="50"></label>
+        <label class="field"><span>גובה (ס"מ)</span><input type="number" id="customH" min="10" max="300" step="0.1" value="70"></label>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="כיוון">
+        <button type="button" class="seg-btn active" data-orient="portrait">לאורך</button>
+        <button type="button" class="seg-btn" data-orient="landscape">לרוחב</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="step">2</span>תמונת הפרויקט</h2>
+      <label class="drop" id="dropMain">
+        <input type="file" id="mainImg" accept="image/*">
+        <span class="drop-txt"><strong>בחרו תמונה</strong> או גררו לכאן</span>
+        <span class="drop-sub">JPG / PNG באיכות הגבוהה ביותר שיש</span>
+      </label>
+      <div class="quality" id="quality" hidden></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="step">3</span>לוגו חברת הפרויקט</h2>
+      <label class="drop small" id="dropDev">
+        <input type="file" id="devImg" accept="image/*">
+        <span class="drop-txt"><strong>העלו לוגו של היזם</strong></span>
+        <span class="drop-sub">PNG שקוף או SVG · בצד שמאל של הבאנר. לוגו גבעות קבוע בצד ימין.</span>
+      </label>
+      <div class="quality small" id="devQ" hidden></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="step">4</span>טקסט על התמונה <small>(לא חובה)</small></h2>
+      <label class="field"><span>שם הפרויקט</span><input type="text" id="title" maxlength="40" placeholder="לדוגמה: מגדלי הגבעה"></label>
+      <label class="field"><span>שורת משנה</span><input type="text" id="subtitle" maxlength="70" placeholder="לדוגמה: דירות 4-5 חדרים · אכלוס 2028"></label>
+    </section>
+
+    <section class="card">
+      <h2><span class="step">5</span>הורדה</h2>
+      <div class="export-btns">
+        <button type="button" class="btn primary" data-export="pdf">הורדת PDF לדפוס</button>
+        <button type="button" class="btn" data-export="jpg">JPG</button>
+        <button type="button" class="btn" data-export="png">PNG</button>
+      </div>
+      <label class="check"><input type="checkbox" id="bleed" checked> <span>שוליים לחיתוך 3 מ"מ (בתי דפוס מבקשים)</span></label>
+      <p class="hint" id="exportInfo"></p>
+      <p class="status" id="status" role="status"></p>
+    </section>
+
+    <details class="card fold">
+      <summary><h2><span class="step">6</span>הנחיות לבית דפוס</h2></summary>
+      <p class="hint">מדפיסים במקום אחר? העתיקו ושלחו יחד עם הקובץ.</p>
+      <textarea id="spec" rows="11" readonly></textarea>
+      <button type="button" class="btn" id="copySpec">העתקת ההנחיות</button>
+    </details>
+
+  </aside>
+
+  <!-- ============ STAGE + TOOLBOX: design ============ -->
+  <section class="stage">
+    <div class="stage-head">
+      <span id="stageLabel">50×70 ס"מ</span>
+      <span class="legend" id="legend"><i class="lg-trim"></i>קו חיתוך <i class="lg-safe"></i>אזור בטוח</span>
+    </div>
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="preview" aria-label="תצוגה מקדימה של הפוסטר"></canvas>
+      <div class="empty" id="empty">העלו תמונת פרויקט כדי להתחיל</div>
+
+      <div class="toolbox" id="toolbox" role="toolbar" aria-label="כלי עיצוב">
+        <div class="tb-group" aria-label="תמונה">
+          <button type="button" class="tb" data-zoom="in" data-tip="הגדלת התמונה" aria-label="הגדלת התמונה"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M8 11h6M11 8v6M16 16l4.5 4.5"/></svg></button>
+          <span class="tb-read" id="zoomPct">100%</span>
+          <button type="button" class="tb" data-zoom="out" data-tip="הקטנת התמונה" aria-label="הקטנת התמונה"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M8 11h6M16 16l4.5 4.5"/></svg></button>
+          <button type="button" class="tb" data-zoom="fit" data-tip="איפוס מיקום התמונה" aria-label="איפוס מיקום התמונה"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button>
+        </div>
+        <span class="tb-sep"></span>
+        <div class="tb-group" aria-label="באנר">
+          <button type="button" class="tb" data-pop="popBanner" data-tip="גובה הבאנר" aria-label="גובה הבאנר"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M4 15h16M12 7v4.5M10 9l2-2 2 2"/></svg></button>
+          <button type="button" class="tb" data-pop="popLogo" data-tip="גודל הלוגואים" aria-label="גודל הלוגואים"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="1.5"/><rect x="7.5" y="9.5" width="9" height="5" rx="1"/></svg></button>
+          <button type="button" class="tb" data-pop="popColor" data-tip="צבעי הבאנר" aria-label="צבעי הבאנר"><svg viewBox="0 0 24 24"><path d="M12 3.5c3.5 4 6 7 6 10a6 6 0 0 1-12 0c0-3 2.5-6 6-10z"/></svg></button>
+          <button type="button" class="tb toggle" data-toggle="divider" data-tip="קו מפריד באמצע הבאנר" aria-label="קו מפריד"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="1.5"/><path d="M12 8.5v7"/></svg></button>
+        </div>
+        <span class="tb-sep"></span>
+        <div class="tb-group" aria-label="טקסט">
+          <button type="button" class="tb" data-pop="popText" data-tip="צבע הטקסט" aria-label="צבע הטקסט"><svg viewBox="0 0 24 24"><path d="M6 5h12M12 5v14"/></svg></button>
+        </div>
+        <span class="tb-sep"></span>
+        <div class="tb-group" aria-label="תצוגה">
+          <button type="button" class="tb toggle" data-toggle="guides" data-tip="קווי חיתוך ואזור בטוח" aria-label="קווי חיתוך"><svg viewBox="0 0 24 24"><path d="M7 3v4M3 7h4M17 3v4M21 7h-4M7 21v-4M3 17h4M17 21v-4M21 17h-4"/><rect x="8" y="8" width="8" height="8" stroke-dasharray="2 2"/></svg></button>
+        </div>
+
+      </div>
+      <div class="tip" id="tip" hidden></div>
+      <div class="pop" id="popBanner" hidden>
+        <p class="pop-t">גובה הבאנר</p>
+        <div class="chips" data-set="bannerPct">
+          <button type="button" data-val="11">נמוך</button>
+          <button type="button" data-val="14">רגיל</button>
+          <button type="button" data-val="18">גבוה</button>
+        </div>
+      </div>
+      <div class="pop" id="popLogo" hidden>
+        <p class="pop-t">גודל הלוגואים</p>
+        <div class="chips" data-set="logoPad">
+          <button type="button" data-val="24">קטן</button>
+          <button type="button" data-val="12">רגיל</button>
+          <button type="button" data-val="3">גדול</button>
+        </div>
+        <p class="pop-t">לוגו היזם</p>
+        <div class="chips" data-set="devFit">
+          <button type="button" data-val="contain">לוגו</button>
+          <button type="button" data-val="cover">באנר מלא</button>
+        </div>
+        <p class="pop-note">"באנר מלא" מתאים כשהיזם שלח קובץ באנר מוכן שממלא את כל החצי. לוגו גבעות קבוע.</p>
+      </div>
+      <div class="pop" id="popColor" hidden>
+        <p class="pop-t">רקע צד ימין · גבעות</p>
+        <div class="swatches" data-set="officeBg"></div>
+        <p class="pop-t">צבע לוגו גבעות</p>
+        <div class="chips" data-set="officeLogoColor">
+          <button type="button" data-val="auto">אוטומטי</button>
+          <button type="button" data-val="blue"><i class="dot" style="background:#283d9a"></i>כחול</button>
+          <button type="button" data-val="white"><i class="dot" style="background:#fff"></i>לבן</button>
+          <button type="button" data-val="dark"><i class="dot" style="background:#1d2421"></i>כהה</button>
+        </div>
+        <p class="pop-warn" id="logoWarn" hidden>הלוגו כמעט לא ייראה על הרקע הזה. בחרו צבע אחר או "אוטומטי".</p>
+        <p class="pop-t">רקע צד שמאל · היזם</p>
+        <div class="swatches" data-set="devBg"></div>
+      </div>
+      <div class="pop" id="popText" hidden>
+        <p class="pop-t">צבע הטקסט על התמונה</p>
+        <div class="chips" data-set="titleColor">
+          <button type="button" data-val="#ffffff"><i class="dot" style="background:#fff"></i>לבן</button>
+          <button type="button" data-val="#1d2421"><i class="dot" style="background:#1d2421"></i>כהה</button>
+        </div>
+        <p class="pop-note">בטקסט לבן מתווספת אוטומטית הצללה עדינה כדי שיהיה קריא.</p>
+      </div>
+
+    </div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
